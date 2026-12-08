@@ -2,6 +2,7 @@
   {
     "listing": "/index.html",
     "items": [
+      "/posts/synthetic-worlds/index.html",
       "/posts/bf16-vs-fp16/index.html",
       "/posts/model-assisted-annotation/index.html",
       "/posts/entropy-budget/index.html",

@@ -1,0 +1,152 @@
+{
+  "exp1": {
+    "field_marginals": {
+      "shipped": 0.92,
+      "delivered": 0.874,
+      "return_requested": 0.219,
+      "returned": 0.174,
+      "refunded": 0.179
+    },
+    "per_order_valid_rate": 0.655,
+    "world_acceptance_rate": 0.2324,
+    "mean_orders_target": 4.0,
+    "mean_orders_filtered": 2.96,
+    "share_worlds_ge6_orders_target": 0.185,
+    "share_worlds_ge6_orders_filtered": 0.049,
+    "true_state_share": {
+      "cancelled": 0.08,
+      "kept": 0.655,
+      "return_rejected": 0.045,
+      "refund_pending": 0.027,
+      "refunded": 0.147,
+      "claim_open": 0.014,
+      "refunded_lost": 0.032
+    },
+    "filtered_state_share": {
+      "cancelled": 0.008,
+      "kept": 0.648,
+      "return_rejected": 0.183,
+      "refund_pending": 0.037,
+      "refunded": 0.008,
+      "claim_open": 0.095,
+      "refunded_lost": 0.02
+    },
+    "deep_state_share_true": 0.174,
+    "deep_state_share_filtered": 0.046
+  },
+  "exp2_precision_at": {
+    "fpr=0.01": {
+      "p=0.02": 0.66,
+      "p=0.05": 0.833,
+      "p=0.2": 0.96,
+      "p=0.5": 0.99
+    },
+    "fpr=0.05": {
+      "p=0.02": 0.279,
+      "p=0.05": 0.5,
+      "p=0.2": 0.826,
+      "p=0.5": 0.95
+    },
+    "fpr=0.1": {
+      "p=0.02": 0.162,
+      "p=0.05": 0.333,
+      "p=0.2": 0.704,
+      "p=0.5": 0.905
+    }
+  },
+  "exp2_group_filter": {
+    "0.01": {
+      "kept_share_of_tasks": 0.695,
+      "fp_share_of_positive_rewards_in_kept": 0.026,
+      "kept_tasks_with_no_true_success": 0.033,
+      "by_difficulty": {
+        "<2%": {
+          "fp_share": 0.577,
+          "share_of_kept": 0.021
+        },
+        "2\u20135%": {
+          "fp_share": 0.215,
+          "share_of_kept": 0.037
+        },
+        "5\u201310%": {
+          "fp_share": 0.117,
+          "share_of_kept": 0.071
+        },
+        "10\u201320%": {
+          "fp_share": 0.059,
+          "share_of_kept": 0.159
+        },
+        "20\u201340%": {
+          "fp_share": 0.025,
+          "share_of_kept": 0.286
+        },
+        ">40%": {
+          "fp_share": 0.007,
+          "share_of_kept": 0.425
+        }
+      }
+    },
+    "0.05": {
+      "kept_share_of_tasks": 0.773,
+      "fp_share_of_positive_rewards_in_kept": 0.117,
+      "kept_tasks_with_no_true_success": 0.133,
+      "by_difficulty": {
+        "<2%": {
+          "fp_share": 0.877,
+          "share_of_kept": 0.057
+        },
+        "2\u20135%": {
+          "fp_share": 0.597,
+          "share_of_kept": 0.056
+        },
+        "5\u201310%": {
+          "fp_share": 0.402,
+          "share_of_kept": 0.084
+        },
+        "10\u201320%": {
+          "fp_share": 0.23,
+          "share_of_kept": 0.158
+        },
+        "20\u201340%": {
+          "fp_share": 0.113,
+          "share_of_kept": 0.263
+        },
+        ">40%": {
+          "fp_share": 0.032,
+          "share_of_kept": 0.381
+        }
+      }
+    },
+    "0.1": {
+      "kept_share_of_tasks": 0.844,
+      "fp_share_of_positive_rewards_in_kept": 0.211,
+      "kept_tasks_with_no_true_success": 0.207,
+      "by_difficulty": {
+        "<2%": {
+          "fp_share": 0.934,
+          "share_of_kept": 0.084
+        },
+        "2\u20135%": {
+          "fp_share": 0.747,
+          "share_of_kept": 0.07
+        },
+        "5\u201310%": {
+          "fp_share": 0.571,
+          "share_of_kept": 0.094
+        },
+        "10\u201320%": {
+          "fp_share": 0.378,
+          "share_of_kept": 0.159
+        },
+        "20\u201340%": {
+          "fp_share": 0.202,
+          "share_of_kept": 0.245
+        },
+        ">40%": {
+          "fp_share": 0.062,
+          "share_of_kept": 0.348
+        }
+      }
+    }
+  }
+}

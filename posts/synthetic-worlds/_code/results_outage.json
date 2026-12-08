@@ -1,0 +1,14 @@
+{
+  "tickets_total": 826,
+  "outage_tickets": 254,
+  "open_at_snapshot": 192,
+  "outage_share_of_open_backlog_history": 0.453,
+  "outage_share_of_open_backlog_filtered": 0.17,
+  "outage_tickets_refunded_history": 88,
+  "outage_tickets_still_open_history": 87,
+  "open_share_created_before_day20_history": 0.0,
+  "open_share_created_before_day20_filtered": 0.206,
+  "record_acceptance_rate": 0.806,
+  "fifo_violation_rate_history": 0.0,
+  "fifo_violation_rate_filtered": 0.79
+}
