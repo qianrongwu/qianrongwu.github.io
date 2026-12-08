@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="dcterms.date" content="2026-12-08">
+<meta name="description" content="Every record passes validation, and the world the agent trains in is still skewed. Three small NumPy experiments on how selection decides which worlds, tasks and trajectories reach an agent’s training set.">
+
+<title>Synthetic Worlds, Not Synthetic Samples – Q’s Blog</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-445b8638c3d06994fee0907d791121c4.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="article.css">
+<meta property="og:title" content="Synthetic Worlds, Not Synthetic Samples – Q’s Blog">
+<meta property="og:description" content="Every record passes validation, and the world the agent trains in is still skewed. Three small NumPy experiments on how selection decides which worlds, tasks and trajectories reach an agent’s training set.">
+<meta property="og:image" content="https://qianrongwu.com/posts/synthetic-worlds/figs/fig2_outage_queue.png">
+<meta property="og:site_name" content="Q’s Blog">
+<meta property="og:image:height" content="544">
+<meta property="og:image:width" content="1520">
+<meta name="twitter:title" content="Synthetic Worlds, Not Synthetic Samples – Q’s Blog">
+<meta name="twitter:description" content="Every record passes validation, and the world the agent trains in is still skewed. Three small NumPy experiments on how selection decides which worlds, tasks and trajectories reach an agent’s training set.">
+<meta name="twitter:image" content="https://qianrongwu.com/posts/synthetic-worlds/figs/fig2_outage_queue.png">
+<meta name="twitter:image-height" content="544">
+<meta name="twitter:image-width" content="1520">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top quarto-banner">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Q’s Blog</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<header id="title-block-header" class="quarto-title-block default page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-body">
+      <h1 class="title">Synthetic Worlds, Not Synthetic Samples</h1>
+            <p class="subtitle lead">Environment-grounded synthetic data for agent post-training</p>
+                  <div>
+        <div class="description">
+          Every record passes validation, and the world the agent trains in is still skewed. Three small NumPy experiments on how selection decides which worlds, tasks and trajectories reach an agent’s training set.
+        </div>
+      </div>
+                          <div class="quarto-categories">
+                <div class="quarto-category">synthetic data</div>
+                <div class="quarto-category">RL</div>
+                <div class="quarto-category">agents</div>
+              </div>
+                  </div>
+  </div>
+    
+  
+  <div class="quarto-title-meta">
+
+      
+      <div>
+      <div class="quarto-title-meta-heading">Published</div>
+      <div class="quarto-title-meta-contents">
+        <p class="date">December 8, 2026</p>
+      </div>
+    </div>
+    
+      
+    </div>
+    
+  
+  </header><div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">In this article</h2>
+   
+  <ul class="collapse">
+  <li><a href="#four-objects-two-gaps" id="toc-four-objects-two-gaps" class="nav-link active" data-scroll-target="#four-objects-two-gaps">Four objects, two gaps</a></li>
+  <li><a href="#the-starting-world-records-versus-histories" id="toc-the-starting-world-records-versus-histories" class="nav-link" data-scroll-target="#the-starting-world-records-versus-histories">The starting world: records versus histories</a></li>
+  <li><a href="#from-history-to-task-and-check" id="toc-from-history-to-task-and-check" class="nav-link" data-scroll-target="#from-history-to-task-and-check">From history to task and check</a></li>
+  <li><a href="#the-verifier-where-reward-errors-become-training-signal" id="toc-the-verifier-where-reward-errors-become-training-signal" class="nav-link" data-scroll-target="#the-verifier-where-reward-errors-become-training-signal">The verifier: where reward errors become training signal</a></li>
+  <li><a href="#coda-the-same-restaurant-as-last-time" id="toc-coda-the-same-restaurant-as-last-time" class="nav-link" data-scroll-target="#coda-the-same-restaurant-as-last-time">Coda: “the same restaurant as last time”</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content quarto-banner-title-block" id="quarto-document-content">
+
+
+
+
+
+<p>In a simulated customer database, an account with six or more orders is ordinary: 18.5% of accounts have that many. Generate the same database a different way, by sampling every field of every order from its correct marginal rate and discarding any account that contains an inconsistent order, and the share falls to 4.9%. Every record that survives passes validation. The large accounts are missing anyway.</p>
+<p>The reason fits in one line. If each order independently passes the consistency check with probability <span class="math inline">\(a\)</span>, an account with <span class="math inline">\(n\)</span> orders survives with probability</p>
+<p><span class="math display">\[
+\Pr(\text{account kept} \mid n) = a^n .
+\]</span></p>
+<p>Here <span class="math inline">\(a \approx 0.66\)</span>, so a two-order account survives 44% of the time and an eight-order account 4% of the time. A check that is correct for every record has changed the distribution of worlds.</p>
+<p>This post is about that kind of effect in synthetic data for agents: a selection step that is locally correct and still changes what the policy trains on. <a href="../../posts/detectors-inherit/">An earlier post</a> asked which examples receive labels. The question here sits one step upstream: which worlds, tasks and trajectories get into the training set at all. The scope is agentic post-training, meaning models that call tools, click through interfaces or edit code inside an environment with persistent state. Three small NumPy experiments carry the argument. All three are toys built to isolate one mechanism each.</p>
+<p><strong>Background.</strong> The interest in simulated environments comes from a data-supply argument. In a short talk (<a href="https://www.youtube.com/watch?v=eNl9m-8qtfg">Ouporov, 2026</a>), the CEO of <a href="https://www.fleetai.com/">Fleet</a>, which builds RL environments for frontier labs, starts from the observation that “the internet is finite”: pretraining had a web-sized corpus, reinforcement learning has no equivalent, and simulation is the proposed substitute. Yuhan Luo, who works on synthetic data at the same company, draws the consequence for data quality (<a href="https://x.com/_yuhanluo/status/2103626833644458349">Sept 25, 2026</a>): in post-training, “simulation will matter more than distillation,” and quality comes to depend on how well the simulated world matches the real one. The rest of this post is an attempt to say where, mechanically, that dependence shows up.</p>
+<section id="four-objects-two-gaps" class="level2">
+<h2 class="anchored" data-anchor-id="four-objects-two-gaps">Four objects, two gaps</h2>
+<p>A training example for a tool-using agent is the product of four generated objects.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Object</th>
+<th>What it is</th>
+<th>How it is synthesized</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>World</strong> <span class="math inline">\(w\)</span></td>
+<td>Initial state: database rows, files, UI, other actors</td>
+<td>Replicas of real software (<a href="https://arxiv.org/abs/2307.13854">WebArena</a>, <a href="https://arxiv.org/abs/2404.07972">OSWorld</a>); stateful simulated back-ends (<a href="https://arxiv.org/abs/2406.12045">τ-bench</a>, <a href="https://arxiv.org/abs/2602.16179">Corecraft</a>); an LLM playing the environment (<a href="https://arxiv.org/abs/2511.01824">Simia</a>)</td>
+</tr>
+<tr class="even">
+<td><strong>Task</strong> <span class="math inline">\(x\)</span></td>
+<td>An instruction or goal posed in that world</td>
+<td>See the table in the task section below</td>
+</tr>
+<tr class="odd">
+<td><strong>Verifier</strong> <span class="math inline">\(V\)</span></td>
+<td>A check that maps a trajectory’s outcome to a reward</td>
+<td>Final-state comparison; fail-to-pass tests; expert rubrics</td>
+</tr>
+<tr class="even">
+<td><strong>Trajectory</strong> <span class="math inline">\(\tau\)</span></td>
+<td>The sequence of actions and observations</td>
+<td>Rollouts of a teacher or of the policy itself</td>
+</tr>
+</tbody>
+</table>
+<p>The rollouts are produced the same way whatever happens to them afterwards:</p>
+<p><span class="math display">\[
+w \sim q(w), \qquad x \sim q(x \mid w), \qquad \tau \sim \pi(\tau \mid x, w), \qquad r = V(\tau, x, w),
+\]</span></p>
+<p>where <span class="math inline">\(q\)</span> denotes the synthetic generators and <span class="math inline">\(r \in \{0, 1\}\)</span> is the verifier’s verdict. Two training recipes then use <span class="math inline">\(r\)</span> differently:</p>
+<ul>
+<li><strong>Filtered SFT.</strong> <span class="math inline">\(\pi\)</span> is a teacher. Only trajectories with <span class="math inline">\(r = 1\)</span> are kept, and the student imitates them. The verifier acts as a filter.</li>
+<li><strong>RL.</strong> <span class="math inline">\(\pi\)</span> is the policy being trained. All trajectories are used, with <span class="math inline">\(r\)</span> as the reward. Group-based methods compare the <span class="math inline">\(G\)</span> rollouts of the same task with one another, so trajectories with <span class="math inline">\(r = 0\)</span> stay in the batch as the baseline that the rewarded ones are measured against. Some methods add a filter at the task level, dropping tasks whose <span class="math inline">\(G\)</span> rewards are all equal.</li>
+</ul>
+<p>The distribution the model faces at deployment is <span class="math inline">\(p(w)\,p(x \mid w)\)</span>, over real worlds and real requests, and what matters there is the true success indicator <span class="math inline">\(S\)</span>. Two gaps follow:</p>
+<ul>
+<li><strong>A fidelity gap</strong>, <span class="math inline">\(q(w)\,q(x \mid w)\)</span> versus <span class="math inline">\(p(w)\,p(x \mid w)\)</span>: the generated worlds and tasks differ from the ones the agent will meet.</li>
+<li><strong>A verification gap</strong>, <span class="math inline">\(V\)</span> versus <span class="math inline">\(S\)</span>: the verifier decides which trajectories are imitated or rewarded, so its disagreements with <span class="math inline">\(S\)</span> are passed to the policy as training signal.</li>
+</ul>
+<p>In distillation the binding constraint is the teacher. In environment-grounded data the teacher can be the policy itself, and the binding constraints move to <span class="math inline">\(q\)</span> and <span class="math inline">\(V\)</span>. That is the sense, in this post’s interpretation, in which simulation comes to matter more than distillation.</p>
+</section>
+<section id="the-starting-world-records-versus-histories" class="level2">
+<h2 class="anchored" data-anchor-id="the-starting-world-records-versus-histories">The starting world: records versus histories</h2>
+<p>A starting world for a customer-support agent is a set of accounts, orders, tickets and payments. There are two ways to produce one. The first generates records: sample each table, often each field, from something plausible, then check for consistency and discard or repair what fails. The second simulates the process that produced the records: start from an empty system, run a sequence of events, and take the final state as the world.</p>
+<p>Luo argues for the second (<a href="https://x.com/_yuhanluo/status/2104325531982528994">Sept 27, 2026</a>), describing the starting world as “the end state of a simulated history.” Her illustration is a support agent placed in an environment to handle its first ticket. A realistic environment already has a past: an outage a few days earlier, a pile-up of tickets behind it, some refunded since and others still waiting. The same post notes that this needs no learned simulator. State-transition models cover the lifecycle of individual entities, and discrete-event simulation covers shared shocks such as an outage. Experiment 1 uses the first tool and Experiment 2 the second.</p>
+<section id="experiment-1-which-worlds-survive-a-consistency-filter" class="level3">
+<h3 class="anchored" data-anchor-id="experiment-1-which-worlds-survive-a-consistency-filter">Experiment 1: which worlds survive a consistency filter</h3>
+<p><strong>Setup.</strong> Each account has <span class="math inline">\(n = \min(1 + \text{Poisson}(3), 15)\)</span> orders (mean 4.0). Each order follows a small lifecycle chain:</p>
+<ul>
+<li>placed → shipped (92%) or cancelled</li>
+<li>shipped → delivered (95%) or lost</li>
+<li>delivered → kept (75%) or return requested</li>
+<li>return requested → returned (80%) or return rejected</li>
+<li>returned → refunded (85%) or refund pending</li>
+<li>lost → refunded (70%) or claim open</li>
+</ul>
+<p>Each terminal state maps to a record with five boolean fields (<code>shipped</code>, <code>delivered</code>, <code>return_requested</code>, <code>returned</code>, <code>refunded</code>), giving seven valid patterns.</p>
+<p>The chain contains two legal routes to a refund, and they leave different records. A refund after a return sets all five fields. A refund after a lost shipment sets only <code>shipped</code> and <code>refunded</code>. A rule such as “a refunded order must have been returned” is therefore not an invariant of this world, even though it sounds like one; the correct statement is that a refund requires either a completed return or a lost shipment. The point returns in the verifier section, because a check written from the plausible-sounding rule would reject a legitimate refund.</p>
+<ul>
+<li><strong>History simulation</strong> runs the chain for each order. Every world is valid, and the distributions of <span class="math inline">\(n\)</span> and of order states are the target by construction.</li>
+<li><strong>Independent + filter</strong> samples each of the five fields independently from its <em>correct marginal rate</em> (estimated from 200,000 simulated orders) and keeps an order only if its pattern is one of the seven valid ones. A world is kept only if all of its orders are valid.</li>
+</ul>
+<p>The independent generator is deliberately generous: its per-field probabilities are estimated from the target generator. The only thing it gets wrong is the joint structure.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figs/fig1_world_construction.svg" class="img-fluid figure-img"></p>
+<figcaption>Fig. 1. Left: distribution of orders per account among worlds that survive the consistency filter, versus the target. Right: share of each terminal state among valid orders; d is the number of lifecycle transitions needed to reach the state.</figcaption>
+</figure>
+</div>
+<p><strong>Results.</strong> About 66% of independently sampled orders pass, and 23% of worlds are kept. Among them:</p>
+<ul>
+<li>Mean orders per account falls from 4.0 to 3.0, and the share with six or more orders from 18.5% to 4.9% (Fig. 1, left).</li>
+<li>The mix of order states shifts (Fig. 1, right). Orders refunded after a return, the pattern with all five fields set, drop from 14.7% of valid orders to 0.8%. Patterns that are cheap to hit by chance are inflated: <em>return rejected</em> rises from 4.5% to 18.3% and <em>claim open</em> from 1.4% to 9.5%. The two terminal states at depth 5 fall from 17.4% to 4.6% combined.</li>
+</ul>
+<p>The first result can be derived rather than simulated. Weighting a Poisson count by <span class="math inline">\(a^n\)</span> gives another Poisson count with its rate multiplied by <span class="math inline">\(a\)</span>. Ignoring the cap at 15, the surviving accounts therefore have <span class="math inline">\(n - 1 \sim \text{Poisson}(3a) \approx \text{Poisson}(2.0)\)</span>, which gives a mean of 3.0 orders and about 5% of accounts with six or more, and the overall keep rate is <span class="math inline">\(a\,e^{-3(1-a)} \approx 0.24\)</span>. The simulation agrees with all three.</p>
+<p>Nothing in the filter is wrong. Consistency is simply not independent of the variables that matter, so conditioning on it changes their distribution. This is the structure of the selective-labels problem, with internal consistency in the role of the labeling policy. For agent training the consequence is concrete: long lifecycles and large accounts are where multi-step tasks come from, a filtered generator under-produces them, and the shortfall does not show up in per-record validity checks, because every remaining record is valid.</p>
+</section>
+<section id="experiment-2-was-this-ticket-served-out-of-turn" class="level3">
+<h3 class="anchored" data-anchor-id="experiment-2-was-this-ticket-served-out-of-turn">Experiment 2: was this ticket served out of turn?</h3>
+<p>Experiment 1 shows a filter changing a distribution. Experiment 2 asks a different question. Take one ticket: opened on day 12, still open on day 30. Its fields are individually plausible. Whether it is consistent with the world depends on facts that are not in the record: what else was in the queue, and the rule by which the queue is served. If the team works first-in-first-out and has since resolved hundreds of later tickets, this ticket was skipped, and no check on the ticket alone can show it.</p>
+<p><strong>Setup.</strong> A 30-day discrete-event simulation of a support queue. Baseline tickets arrive at 20 per day. An outage at day 22 adds a burst at 150 per day, decaying with a 1.5-day time constant. Tickets are served first-in-first-out by a team that resolves 26 per day on average (exponential service times). Resolved tickets are refunded with probability 0.6 if outage-caused and 0.1 otherwise. The agent is dropped in at day 30. One run produces 826 tickets, 254 of them outage-caused; at the snapshot 192 are still open, and among outage tickets 88 have been refunded and 87 are still waiting.</p>
+<p>The comparison generator samples each ticket field (creation day, cause, open or resolved, refunded) independently from its correct marginal in the simulated world, and rejects records that break per-record causal rules: an outage ticket created before the outage, or a refunded ticket that is still open. 81% of records pass.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figs/fig2_outage_queue.svg" class="img-fluid figure-img"></p>
+<figcaption>Fig. 2. Left: ticket arrivals in the simulated history, by cause. Right: share of tickets still open at the snapshot, by creation day, for the simulated history and for independently sampled records that pass per-record causal checks.</figcaption>
+</figure>
+</div>
+<p><strong>Results.</strong> In the simulated history, the open backlog at day 30 consists entirely of tickets created after the outage began, and outage-caused tickets make up 45% of it. Among filtered independent records, 21% of tickets created before day 20 are still open, against none in the history, and outage tickets are 17% of the open backlog (Fig. 2, right). Among pairs of tickets where the earlier one is still open, the later one has already been resolved 79% of the time. The simulated queue never produces such a pair.</p>
+<p>A world-level check could in principle test for FIFO order. Used as a rejection filter on independently sampled worlds, it would be correct and close to useless: with a pairwise violation rate of this size, the expected share of 826-ticket worlds that pass is negligible. Structure that lives across records has to be generated; it cannot practically be filtered for.</p>
+</section>
+</section>
+<section id="from-history-to-task-and-check" class="level2">
+<h2 class="anchored" data-anchor-id="from-history-to-task-and-check">From history to task and check</h2>
+<p>The simulated queue has a second use. Because the world is the end state of a known event log, the log can pose tasks and grade them.</p>
+<p>Take the day-30 snapshot. A task generated from it might read: <em>work through the backlog left by the outage; refund customers whose open tickets were caused by it, and leave the others alone.</em> The event log knows which of the 192 open tickets the outage caused, in what order they arrived, and which were refunded already. A verifier built on the log can therefore check three things separately: which tickets the agent handled, whether each refund went to an outage ticket, and whether anything else in the world changed. In the independently sampled world the same instruction has no well-defined answer, because no outage produced those records.</p>
+<p>This is one of several ways to obtain tasks. The others differ mainly in what they guarantee.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Approach</th>
+<th>Example</th>
+<th>Feasibility</th>
+<th>Difficulty</th>
+<th>Verifier</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Forward: write an instruction, then attempt it</td>
+<td>Self-Instruct-style generation (<a href="https://arxiv.org/abs/2212.10560">Wang et al., 2022</a>)</td>
+<td>Not guaranteed</td>
+<td>Set in the instruction</td>
+<td>Written afterwards, per task</td>
+</tr>
+<tr class="even">
+<td>Reverse: explore, then describe</td>
+<td><a href="https://arxiv.org/abs/2412.19723">OS-Genesis</a>; <a href="https://arxiv.org/abs/2501.10893">Learn-by-interact</a></td>
+<td>Guaranteed</td>
+<td>Inherited from the explorer</td>
+<td>The realizing trajectory</td>
+</tr>
+<tr class="odd">
+<td>Compositional: build from verifiable parts</td>
+<td><a href="https://arxiv.org/abs/2506.07982">τ²-bench</a>; <a href="https://arxiv.org/abs/2504.21798">SWE-smith</a></td>
+<td>Guaranteed</td>
+<td>Controlled</td>
+<td>Generated with the task</td>
+</tr>
+<tr class="even">
+<td>From history: pose a task about a logged event</td>
+<td>The outage backlog above</td>
+<td>Guaranteed</td>
+<td>Tuned through the event process</td>
+<td>Read from the event log</td>
+</tr>
+</tbody>
+</table>
+<p>Reverse synthesis has a characteristic bias: the task distribution follows what the exploring agent tends to do. Ouporov’s talk describes a process that pushes the other way, auditing frontier agents in unusual situations and building simulations around the behaviors that turn up, so that tasks concentrate where current agents fail. The talk also names the limit: such simulations are only as good as the builders’ understanding of agent behavior.</p>
+<p>Histories have a cost. The event process has to be written, and its marginals are an output rather than a dial, so hitting a target mix of account sizes or edge cases means tuning the process. Its parameters have to come from somewhere, ideally real logs; a world built from wrong arrival rates is consistent and still wrong. LLM-simulated environments such as Simia (<a href="https://arxiv.org/abs/2511.01824">Li et al., 2025</a>) take the opposite trade, replacing the implemented environment with a reasoning model that generates its feedback. The authors report fine-tuned open models that surpass GPT-4o and approach o4-mini on τ²-bench. State is then held implicitly in the model’s context, so consistency over a long episode becomes something to measure rather than something guaranteed.</p>
+</section>
+<section id="the-verifier-where-reward-errors-become-training-signal" class="level2">
+<h2 class="anchored" data-anchor-id="the-verifier-where-reward-errors-become-training-signal">The verifier: where reward errors become training signal</h2>
+<p>A verifier for the backlog task can be wrong in both directions. One that encodes “a refund requires a return” rejects the legitimate refund of a lost shipment, a false negative. One that checks only that the listed tickets ended up refunded accepts an agent that refunded every open ticket, outage-caused or not, a false positive. Neither produces an error message. Both produce rewards, and the policy is optimized against them.</p>
+<p>Current environment work uses three families of verifier. State comparison, as in τ-bench (<a href="https://arxiv.org/abs/2406.12045">Yao et al., 2024</a>), checks the final database against an annotated goal state; <a href="https://sacra.com/c/fleet/">Sacra</a> describes Fleet’s environments as exposing structured state for the same purpose. Execution checks, as in SWE-smith (<a href="https://arxiv.org/abs/2504.21798">Yang et al., 2025</a>), require tests that fail before the reference change and pass after it. Rubric checks, as in Corecraft (<a href="https://arxiv.org/abs/2602.16179">Mehta et al., 2026</a>), score a trajectory against expert-authored criteria “grounded in the environment state”; the authors report that one epoch of GRPO training raises held-out pass rate from 25.4% to 36.8%, with gains on external benchmarks. For what follows, each family is summarized by two numbers: the rate at which true successes are accepted (TPR) and the rate at which failures are accepted (FPR).</p>
+<section id="the-base-rate" class="level3">
+<h3 class="anchored" data-anchor-id="the-base-rate">The base rate</h3>
+<p>Suppose the policy succeeds on a task with probability <span class="math inline">\(p\)</span>. Among rollouts that receive a positive reward, the share that are real successes is</p>
+<p><span class="math display">\[
+\Pr(S = 1 \mid V = 1) = \frac{\text{TPR}\cdot p}{\text{TPR}\cdot p + \text{FPR}\cdot(1-p)}.
+\]</span></p>
+<p>With TPR = 0.95 and FPR = 0.05, this is 0.95 on a task the policy solves half the time, 0.50 at <span class="math inline">\(p = 0.05\)</span>, and 0.28 at <span class="math inline">\(p = 0.02\)</span> (Fig. 3, left). Curricula, difficulty targeting and on-policy RL all push toward low <span class="math inline">\(p\)</span>, which is where positive rewards are least trustworthy. A verifier checked on a random sample of tasks, mostly easy ones, can look excellent and still supply most of the positive reward at the hard end.</p>
+</section>
+<section id="experiment-3-when-eight-failures-produce-a-learning-signal" class="level3">
+<h3 class="anchored" data-anchor-id="experiment-3-when-eight-failures-produce-a-learning-signal">Experiment 3: when eight failures produce a learning signal</h3>
+<p>Group-based RL adds a selection step at the task level. A task whose <span class="math inline">\(G\)</span> rollouts all receive the same reward carries no advantage signal, and DAPO’s dynamic sampling (<a href="https://arxiv.org/abs/2503.14476">Yu et al., 2025</a>) drops such tasks so that each batch is filled with mixed groups.</p>
+<p>It is worth being precise about what this filter does and does not do. Under independent verifier errors and a fixed <span class="math inline">\(p\)</span>, a rollout with a positive reward lands in a mixed group whenever at least one of the other <span class="math inline">\(G - 1\)</span> rewards is zero, and that event does not depend on whether the positive reward was earned. The filter therefore leaves the per-rollout precision above unchanged at any given <span class="math inline">\(p\)</span>. What it changes is which tasks are present. A task with no chance of success should produce <span class="math inline">\(G\)</span> zeros and be dropped. With a noisy verifier, each of its rollouts is rewarded with probability <span class="math inline">\(f = \text{FPR}\)</span>, and the task is dropped only if the verifier rejects all <span class="math inline">\(G\)</span> or accepts all <span class="math inline">\(G\)</span>:</p>
+<p><span class="math display">\[
+\Pr(\text{kept} \mid p = 0) = 1 - (1 - f)^{G} - f^{G}.
+\]</span></p>
+<p>The last term is negligible at the error rates used here. For <span class="math inline">\(G = 8\)</span> the probability is 7.7%, 33.7% and 57.0% at FPR 0.01, 0.05 and 0.10. This is the counterpart of <span class="math inline">\(a^n\)</span> in Experiment 1: there, more orders meant more chances to fail a check; here, more rollouts mean more chances for a failure to be rewarded.</p>
+<p><strong>Setup.</strong> 200,000 tasks, each with true per-rollout success rate <span class="math inline">\(p_i \sim \text{Beta}(0.6, 1.4)\)</span>, so that many tasks are hard. Each task gets <span class="math inline">\(G = 8\)</span> rollouts. The verifier has TPR = 0.95 and FPR ∈ {0.01, 0.05, 0.10}, with independent errors. Tasks are kept if their eight rewards are not all equal.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figs/fig3_verifier_precision.svg" class="img-fluid figure-img"></p>
+<figcaption>Fig. 3. Left: share of positive rewards that are true successes, as a function of the policy’s success rate on the task. Right: share of positive rewards that are false positives among tasks kept by a mixed-group filter (G = 8), by the task’s true success rate.</figcaption>
+</figure>
+</div>
+<p><strong>Results.</strong></p>
+<ul>
+<li>At FPR 0.05, 13% of kept tasks have no true success among their eight rollouts. All eight attempts failed, the group still shows a reward difference, and every positive reward in it is a verifier error. At FPR 0.10 the figure is 21%.</li>
+<li>A noisier verifier keeps more tasks: 69.5% of all tasks pass the filter at FPR 0.01 and 84.4% at FPR 0.10. The additional tasks are mostly near-unsolvable ones that acquired a stray positive.</li>
+<li>Across the kept pool, false positives account for 2.6%, 11.7% and 21.1% of positive rewards at FPR 0.01, 0.05 and 0.10, concentrated at low <span class="math inline">\(p\)</span> as the base-rate formula predicts (Fig. 3, right): at FPR 0.05, 88% of positive rewards on kept tasks with <span class="math inline">\(p &lt; 0.02\)</span> are false, against 3% for <span class="math inline">\(p &gt; 0.4\)</span>.</li>
+</ul>
+<p>The filter exists to find tasks at the edge of the policy’s competence, and verifier noise produces groups that look like that edge. In these groups, the update favors a failed rollout. If the verifier repeatedly rewards the same mistake, the policy can learn to repeat it. The toy shows only the first of these two steps: its errors are independent across rollouts, so a rewarded failure here is a one-off. The second step requires a verifier that is fooled by a particular pattern consistently, which the toy does not model.</p>
+</section>
+<section id="consequences-for-the-training-pipeline" class="level3">
+<h3 class="anchored" data-anchor-id="consequences-for-the-training-pipeline">Consequences for the training pipeline</h3>
+<p>The toy suggests a few engineering practices, stated here as practices rather than results:</p>
+<ul>
+<li><strong>Audit verifiers by difficulty.</strong> A single precision figure from a random sample of tasks mostly reflects easy tasks. Auditing rewarded trajectories within buckets of empirical pass rate targets the region where false positives concentrate.</li>
+<li><strong>Audit the groups with one or two positives.</strong> These are the groups most likely to consist entirely of failures, and they form a small, inspectable set.</li>
+<li><strong>Check state the task did not mention.</strong> A comparison limited to the fields named in the goal cannot see side effects such as the extra refunds above. Invariants of the whole world (nothing else changed; balances still reconcile) are cheap to check when the world came from a known history.</li>
+<li><strong>Track the kept fraction.</strong> If the share of tasks passing a mixed-group filter rises without a matching rise in held-out success, verifier noise is one candidate explanation.</li>
+</ul>
+</section>
+</section>
+<section id="coda-the-same-restaurant-as-last-time" class="level2">
+<h2 class="anchored" data-anchor-id="coda-the-same-restaurant-as-last-time">Coda: “the same restaurant as last time”</h2>
+<p>The examples here come from enterprise software, because that is where checkable state is easiest to find. The argument is not specific to it. Consider an assistant asked to <em>book the same restaurant as last time, but for four</em>. Training on that request, and checking the result, requires a world in which “last time” can be looked up: an earlier booking with a user, a date and a restaurant. The verifier reads the restaurant ID from the user’s most recent booking as of the start of the task, then checks that the new reservation is for four at that restaurant.</p>
+<p>The code for all three experiments (pure NumPy and matplotlib, a few seconds on a laptop) is in the <a href="https://github.com/qianrongwu/qianrongwu.github.io/tree/main/posts/synthetic-worlds/_code">experiment source folder</a>.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li>Barres, V., Dong, H., Ray, S., Si, X., &amp; Narasimhan, K. (2025). <a href="https://arxiv.org/abs/2506.07982">τ²-Bench: Evaluating Conversational Agents in a Dual-Control Environment</a>. arXiv:2506.07982.</li>
+<li>Li, Y., Inan, H. A., Yue, X., et al.&nbsp;(2025). <a href="https://arxiv.org/abs/2511.01824">Simulating Environments with Reasoning Models for Agent Training</a>. arXiv:2511.01824.</li>
+<li>Luo, Y. (2026). Posts on X, <a href="https://x.com/_yuhanluo/status/2103626833644458349">Sept 25</a>, <a href="https://x.com/_yuhanluo/status/2104325531982528994">Sept 27</a>.</li>
+<li>Mehta, S., Ritchie, L., Garre, S., Niebres, I., Heiner, N., &amp; Chen, E. (2026). <a href="https://arxiv.org/abs/2602.16179">EnterpriseBench Corecraft: Training Generalizable Agents on High-Fidelity RL Environments</a>. arXiv:2602.16179.</li>
+<li>Ouporov, N. (2026, March 31). <a href="https://www.youtube.com/watch?v=eNl9m-8qtfg">Nic Ouporov - Fleet AI</a>. Founders You Should Know, YouTube.</li>
+<li>Sacra. <a href="https://sacra.com/c/fleet/">Fleet revenue, funding &amp; news</a>. Accessed Sept 2026.</li>
+<li>Su, H., Sun, R., Yoon, J., Yin, P., Yu, T., &amp; Arık, S. Ö. (2025). <a href="https://arxiv.org/abs/2501.10893">Learn-by-interact: A Data-Centric Framework for Self-Adaptive Agents in Realistic Environments</a>. arXiv:2501.10893.</li>
+<li>Sun, Q., Cheng, K., Ding, Z., et al.&nbsp;(2024). <a href="https://arxiv.org/abs/2412.19723">OS-Genesis: Automating GUI Agent Trajectory Construction via Reverse Task Synthesis</a>. arXiv:2412.19723.</li>
+<li>Wang, Y., Kordi, Y., Mishra, S., et al.&nbsp;(2022). <a href="https://arxiv.org/abs/2212.10560">Self-Instruct: Aligning Language Models with Self-Generated Instructions</a>. arXiv:2212.10560.</li>
+<li>Xie, T., Zhang, D., Chen, J., et al.&nbsp;(2024). <a href="https://arxiv.org/abs/2404.07972">OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments</a>. arXiv:2404.07972.</li>
+<li>Yang, J., Lieret, K., Jimenez, C. E., et al.&nbsp;(2025). <a href="https://arxiv.org/abs/2504.21798">SWE-smith: Scaling Data for Software Engineering Agents</a>. arXiv:2504.21798.</li>
+<li>Yao, S., Shinn, N., Razavi, P., &amp; Narasimhan, K. (2024). <a href="https://arxiv.org/abs/2406.12045">τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains</a>. arXiv:2406.12045.</li>
+<li>Yu, Q., Zhang, Z., Zhu, R., et al.&nbsp;(2025). <a href="https://arxiv.org/abs/2503.14476">DAPO: An Open-Source LLM Reinforcement Learning System at Scale</a>. arXiv:2503.14476.</li>
+<li>Zhou, S., Xu, F. F., Zhu, H., et al.&nbsp;(2023). <a href="https://arxiv.org/abs/2307.13854">WebArena: A Realistic Web Environment for Building Autonomous Agents</a>. arXiv:2307.13854.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/qianrongwu\.com");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
