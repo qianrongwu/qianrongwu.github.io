@@ -1,5 +1,5 @@
 ---
-title: "Synthetic Worlds: The Histories Agents Inherit and the Rewards They Learn From"
+title: "Synthetic Worlds: Inherited Histories and the Rewards Agents Learn From"
 subtitle: "Environment-grounded synthetic data for agent post-training"
 date: 2026-12-08
 description: "Every record passes validation, and the world the agent trains in is still skewed. Three small NumPy experiments on how selection decides which worlds, tasks and trajectories reach an agent's training set."
